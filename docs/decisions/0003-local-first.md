@@ -14,4 +14,4 @@ The project has no database, external-service, or mandatory-telemetry dependency
 
 ## Consequences
 
-The current executable performs no network or filesystem operations.
+The executable does not need a network service to watch a local directory.

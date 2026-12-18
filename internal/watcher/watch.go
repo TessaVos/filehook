@@ -1,0 +1,82 @@
+package watcher
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"path/filepath"
+	"time"
+
+	"github.com/fsnotify/fsnotify"
+)
+
+// Watch reports notifications for the direct children of directory until ctx is canceled or the watch fails.
+func Watch(ctx context.Context, directory string, out io.Writer) error {
+	target, err := newWatchTarget(directory)
+	if err != nil {
+		return err
+	}
+
+	w, err := fsnotify.NewWatcher()
+	if err != nil {
+		return fmt.Errorf("create filesystem watcher: %w", err)
+	}
+	return watch(ctx, target, out, w)
+}
+
+func watch(ctx context.Context, target watchTarget, out io.Writer, w *fsnotify.Watcher) (err error) {
+	defer func() {
+		if closeErr := w.Close(); closeErr != nil {
+			err = errors.Join(err, fmt.Errorf("close filesystem watcher: %w", closeErr))
+		}
+	}()
+
+	if err := w.Add(target.argument); err != nil {
+		return fmt.Errorf("watch %q: %w", target.argument, err)
+	}
+	if err := target.check(); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(out, "Watching: %s\n\n", target.argument); err != nil {
+		return fmt.Errorf("write watcher readiness: %w", err)
+	}
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	return readEvents(ctx, target, out, w.Events, w.Errors, ticker.C)
+}
+
+func readEvents(ctx context.Context, target watchTarget, out io.Writer, events <-chan fsnotify.Event, errs <-chan error, checks <-chan time.Time) error {
+	directory := filepath.Clean(target.argument)
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-checks:
+			if err := target.check(); err != nil {
+				return err
+			}
+		case event, ok := <-events:
+			if !ok {
+				if ctx.Err() != nil {
+					return nil
+				}
+				return errors.New("filesystem watcher event channel closed")
+			}
+			if event.Has(fsnotify.Remove|fsnotify.Rename) && filepath.Clean(event.Name) == directory {
+				return target.unavailable()
+			}
+			if err := writeEvent(out, directory, event); err != nil {
+				return err
+			}
+		case err, ok := <-errs:
+			if !ok {
+				if ctx.Err() != nil {
+					return nil
+				}
+				return errors.New("filesystem watcher error channel closed")
+			}
+			return fmt.Errorf("filesystem watcher: %w", err)
+		}
+	}
+}
