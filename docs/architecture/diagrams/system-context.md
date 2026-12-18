@@ -1,10 +1,11 @@
 # System context
 
-Current runtime context.
-The command performs no external operations.
+FileHook observes the local filesystem without using a network service.
 
 ```mermaid
 flowchart LR
-    Developer[Developer or user] -->|Starts command| FileHook[FileHook CLI]
-    FileHook -->|Exits successfully| Developer
+    User[User] -->|Starts or interrupts watch| FileHook[FileHook CLI]
+    FileHook -->|Registers watch| Filesystem[Local filesystem]
+    Filesystem -->|Notifications| FileHook
+    FileHook -->|Prints status and events| User
 ```

@@ -39,7 +39,7 @@ fmt-check: ## Verify Go source files are formatted
 	@unformatted="$$(gofmt -l .)"; if [ -n "$$unformatted" ]; then printf '%s\n' "$$unformatted"; exit 1; fi
 
 vulncheck: ## Scan dependencies and packages with govulncheck
-	$(GO) run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+	$(GO) run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
 openspec-validate: ## Validate OpenSpec changes and specifications
 	$(OPENSPEC) validate --all

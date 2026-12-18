@@ -1,7 +1,7 @@
 # OpenSpec
 
 OpenSpec is the source of truth for FileHook's durable application behavior.
-The current OpenSpec specification inventory is empty.
+The [filesystem watcher specification](./specs/filesystem-watcher/spec.md) defines the behavior of `filehook watch`.
 
 The repository is initialized for GitHub Copilot using the official OpenSpec CLI.
 Generated project skills are in `.agents/skills/`; shared settings are in the [OpenSpec configuration](./config.yaml).
