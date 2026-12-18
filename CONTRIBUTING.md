@@ -17,7 +17,6 @@ Install Make for the shortcut commands. Go commands work directly on Windows eve
 
 Run `make help` to discover commands.
 Before submitting a pull request, run `make check` and, on a platform supported by the race detector, `make test-race`.
-The [testing guide](./docs/guides/testing.md) lists the pinned tools and equivalent commands.
 
 ## Pull requests
 
