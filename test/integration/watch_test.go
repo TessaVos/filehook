@@ -60,8 +60,13 @@ func TestWatchCommand(t *testing.T) {
 		{name: "path replaced", directory: "./parent/example", from: "parent", destination: "moved", replace: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			cmd, output, stderr := startWatch(t, binary, tt.directory)
-			from := filepath.Join(cmd.Dir, tt.from)
+			directory, source := tt.directory, tt.from
+			if runtime.GOOS == "windows" && tt.replace {
+				// Windows can rename the watched directory itself, but can deny renaming its ancestor.
+				directory, source = "./example", "example"
+			}
+			cmd, output, stderr := startWatch(t, binary, directory)
+			from := filepath.Join(cmd.Dir, source)
 			if tt.destination == "" {
 				if err := os.Remove(from); err != nil {
 					t.Fatal(err)
@@ -72,11 +77,14 @@ func TestWatchCommand(t *testing.T) {
 					t.Fatal(err)
 				}
 				if err := os.Rename(from, to); err != nil {
+					if runtime.GOOS == "windows" && filepath.Clean(directory) != source && errors.Is(err, os.ErrPermission) {
+						t.Skipf("Windows disallows renaming an ancestor of the open watch directory: %v", err)
+					}
 					t.Fatal(err)
 				}
 			}
 			if tt.replace {
-				if err := os.MkdirAll(filepath.Join(cmd.Dir, tt.directory), 0o700); err != nil {
+				if err := os.MkdirAll(filepath.Join(cmd.Dir, directory), 0o700); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -91,7 +99,7 @@ func TestWatchCommand(t *testing.T) {
 			if err := cmd.Wait(); !errors.As(err, &exitErr) || exitErr.ExitCode() <= 0 {
 				t.Fatalf("expected a nonzero exit after losing the watch path, got %v; stderr: %s", err, stderr)
 			}
-			want := fmt.Sprintf("filehook: watched directory %q is no longer available", tt.directory)
+			want := fmt.Sprintf("filehook: watched directory %q is no longer available", directory)
 			if !bytes.Contains(stderr.Bytes(), []byte(want)) {
 				t.Errorf("stderr = %q, want it to contain %q", stderr.String(), want)
 			}
