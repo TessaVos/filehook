@@ -2,7 +2,7 @@
 
 ## Context
 
-The [CLI entry point](../../../cmd/filehook/main.go) is a no-op, and the [integration smoke test](../../../test/integration/smoke_test.go) checks that running it without arguments succeeds.
+The [CLI entry point](../../../../cmd/filehook/main.go) was a no-op before this change, and the [integration smoke test](../../../../test/integration/smoke_test.go) checks that running it without arguments succeeds.
 See the [proposal](./proposal.md) for motivation and the [watcher specification](./specs/filesystem-watcher/spec.md) for the CLI contract.
 
 ## Goals / Non-Goals
