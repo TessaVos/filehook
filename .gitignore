@@ -1,0 +1,13 @@
+# Go build and test outputs
+/filehook
+/filehook.exe
+/dist/
+/coverage.out
+/coverage.html
+*.test
+*.prof
+
+# Local tooling and operating-system files
+.DS_Store
+.idea/
+.vscode/

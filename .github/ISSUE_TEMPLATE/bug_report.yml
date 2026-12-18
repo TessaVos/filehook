@@ -1,0 +1,33 @@
+name: Bug report
+description: Report a reproducible problem.
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: Check existing issues first and avoid posting sensitive information.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the observed behavior and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include the smallest reliable set of steps.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FileHook version
+      placeholder: No release published
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and Go version
+    validations:
+      required: true

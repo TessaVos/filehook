@@ -1,0 +1,7 @@
+exclude_path = [
+  ".agents",
+  "dist",
+  "vendor",
+]
+max_retries = 2
+timeout = 20
