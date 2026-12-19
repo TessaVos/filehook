@@ -12,7 +12,7 @@ import (
 )
 
 func testHome() (string, error) {
-	return filepath.Join(string(filepath.Separator)+"home", "tessa"), nil
+	return filepath.Abs(filepath.Join(string(filepath.Separator)+"home", "tessa"))
 }
 
 func parseTest(t *testing.T, data string) (Config, error) {
