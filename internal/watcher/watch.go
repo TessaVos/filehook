@@ -25,6 +25,33 @@ func Watch(ctx context.Context, directory string, out io.Writer) error {
 	return watch(ctx, target, out, w)
 }
 
+// Named describes a watch defined in a configuration file.
+type Named struct {
+	// Name identifies the watch in the readiness line and prefixes every event line.
+	Name string
+	// Directory is the directory to register.
+	Directory string
+	// Label identifies the directory in the readiness line and in failure messages.
+	Label string
+	// Events selects the operations to print; zero selects all of them.
+	Events fsnotify.Op
+}
+
+// WatchNamed reports the selected notifications for the direct children of named.Directory until ctx is canceled or the watch fails.
+func WatchNamed(ctx context.Context, named Named, out io.Writer) error {
+	target, err := newLabeledWatchTarget(named.Directory, named.Label)
+	if err != nil {
+		return err
+	}
+	target.name, target.events = named.Name, named.Events
+
+	w, err := fsnotify.NewWatcher()
+	if err != nil {
+		return fmt.Errorf("create filesystem watcher: %w", err)
+	}
+	return watch(ctx, target, out, w)
+}
+
 func watch(ctx context.Context, target watchTarget, out io.Writer, w *fsnotify.Watcher) (err error) {
 	defer func() {
 		if closeErr := w.Close(); closeErr != nil {
@@ -33,12 +60,16 @@ func watch(ctx context.Context, target watchTarget, out io.Writer, w *fsnotify.W
 	}()
 
 	if err := w.Add(target.argument); err != nil {
-		return fmt.Errorf("watch %q: %w", target.argument, err)
+		return fmt.Errorf("watch %q: %w", target.display(), err)
 	}
 	if err := target.check(); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(out, "Watching: %s\n\n", target.argument); err != nil {
+	readiness := target.display()
+	if target.name != "" {
+		readiness = fmt.Sprintf("%s (%s)", target.name, readiness)
+	}
+	if _, err := fmt.Fprintf(out, "Watching: %s\n\n", readiness); err != nil {
 		return fmt.Errorf("write watcher readiness: %w", err)
 	}
 	ticker := time.NewTicker(time.Second)
@@ -48,6 +79,10 @@ func watch(ctx context.Context, target watchTarget, out io.Writer, w *fsnotify.W
 
 func readEvents(ctx context.Context, target watchTarget, out io.Writer, events <-chan fsnotify.Event, errs <-chan error, checks <-chan time.Time) error {
 	directory := filepath.Clean(target.argument)
+	var prefix string
+	if target.name != "" {
+		prefix = "[" + target.name + "] "
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -66,7 +101,7 @@ func readEvents(ctx context.Context, target watchTarget, out io.Writer, events <
 			if event.Has(fsnotify.Remove|fsnotify.Rename) && filepath.Clean(event.Name) == directory {
 				return target.unavailable()
 			}
-			if err := writeEvent(out, directory, event); err != nil {
+			if err := writeSelectedEvent(out, directory, prefix, target.events, event); err != nil {
 				return err
 			}
 		case err, ok := <-errs:

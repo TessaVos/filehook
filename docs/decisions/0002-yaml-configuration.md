@@ -10,9 +10,9 @@ Users need a human-editable way to describe local automation workflows.
 ## Decision
 
 The project requirements designate YAML as the workflow configuration format.
-The current executable does not load configuration.
+`filehook run <config-file>` loads a YAML configuration that defines one watcher.
 
 ## Consequences
 
 Configuration is approachable and easy to review.
-The OpenSpec inventory currently contains no configuration requirements.
+The `watcher-configuration` OpenSpec capability defines the supported keys and validation rules.
