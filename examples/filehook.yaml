@@ -1,0 +1,13 @@
+# Run with: filehook run examples/filehook.yaml
+watchers:
+  # Only one watcher is supported for now.
+  - name: downloads
+    # Use your operating system's own path style.
+    # macOS and Linux: ~/Downloads or /Users/you/Downloads
+    # Windows: ~/Downloads, C:/Users/you/Downloads, or C:\Users\you\Downloads
+    # Relative paths are resolved from this file's folder.
+    path: ~/Downloads
+    # Optional; omit to print all of create, modify, rename, and remove.
+    events:
+      - create
+      - modify

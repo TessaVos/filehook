@@ -170,3 +170,91 @@ func TestWatchTargetDistinguishesReplacementFromOriginal(t *testing.T) {
 		t.Error("replacement directory passed verification")
 	}
 }
+
+func TestWatchNamedReadinessUsesNameAndLabel(t *testing.T) {
+	t.Parallel()
+
+	target, err := newLabeledWatchTarget(t.TempDir(), "~/Downloads")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target.name = "downloads"
+	w, err := fsnotify.NewWatcher()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	ready := make(readinessWriter, 1)
+	done := make(chan error, 1)
+	go func() { done <- watch(ctx, target, ready, w) }()
+
+	select {
+	case got := <-ready:
+		if want := "Watching: downloads (~/Downloads)\n\n"; got != want {
+			t.Errorf("readiness = %q, want %q", got, want)
+		}
+	case err := <-done:
+		t.Fatalf("watch exited before readiness: %v", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("watch did not become ready")
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLabeledWatchTargetNamesLabelInErrors(t *testing.T) {
+	t.Parallel()
+
+	missing := filepath.Join(t.TempDir(), "missing")
+	if _, err := newLabeledWatchTarget(missing, "~/missing"); err == nil || !strings.Contains(err.Error(), `"~/missing"`) {
+		t.Errorf("error = %v, want it to name the label", err)
+	}
+	if err := WatchNamed(t.Context(), Named{Name: "d", Directory: missing, Label: "~/missing"}, io.Discard); err == nil || !strings.Contains(err.Error(), `"~/missing"`) {
+		t.Errorf("WatchNamed error = %v, want it to name the label", err)
+	}
+}
+
+func TestReadEventsFiltersAndPrefixesNamedEvents(t *testing.T) {
+	t.Parallel()
+
+	directory := filepath.Join("parent", "example")
+	child := filepath.Join(directory, "child.txt")
+	events := make(chan fsnotify.Event, 3)
+	events <- fsnotify.Event{Name: child, Op: fsnotify.Create}
+	events <- fsnotify.Event{Name: child, Op: fsnotify.Write}
+	events <- fsnotify.Event{Name: child, Op: fsnotify.Remove}
+	close(events)
+	target := watchTarget{argument: directory, label: "~/example", name: "downloads", events: fsnotify.Create | fsnotify.Write}
+
+	var out strings.Builder
+	if err := readEvents(t.Context(), target, &out, events, nil, nil); err == nil {
+		t.Fatal("readEvents did not report the closed event channel")
+	}
+	if want := "[downloads] CREATE  " + child + "\n[downloads] WRITE   " + child + "\n"; out.String() != want {
+		t.Errorf("stdout = %q, want %q", out.String(), want)
+	}
+}
+
+func TestReadEventsStopsOnDirectoryLossWhenRemoveIsNotSelected(t *testing.T) {
+	t.Parallel()
+
+	for _, op := range []fsnotify.Op{fsnotify.Remove, fsnotify.Rename} {
+		t.Run(op.String(), func(t *testing.T) {
+			events := make(chan fsnotify.Event, 1)
+			events <- fsnotify.Event{Name: "example", Op: op}
+			target := watchTarget{argument: "example", label: "~/example", name: "downloads", events: fsnotify.Create}
+
+			var out strings.Builder
+			err := readEvents(t.Context(), target, &out, events, nil, nil)
+			if want := `watched directory "~/example" is no longer available`; err == nil || err.Error() != want {
+				t.Errorf("readEvents error = %v, want %q", err, want)
+			}
+			if out.Len() != 0 {
+				t.Errorf("stdout = %q, want no output", out.String())
+			}
+		})
+	}
+}
